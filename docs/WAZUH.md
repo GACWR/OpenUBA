@@ -44,6 +44,20 @@ from core.integrations import WazuhConnector
 events = WazuhConnector().fetch_events(since="2026-01-01T00:00:00Z", min_level=5)
 ```
 
+### Incremental sync
+
+`POST /api/v1/wazuh/sync/incremental` pulls only alerts newer than a stored cursor, so it can be
+called repeatedly (or scheduled). `GET /api/v1/wazuh/sync/state` shows the cursor.
+
+- The cursor is the newest alert timestamp already indexed. The first run looks back 24 hours.
+- Each run re-reads a 60 s overlap window so alerts Wazuh indexed late are not missed; documents are
+  indexed with the Wazuh alert id as `_id`, so the overlap never creates duplicates.
+- The cursor only advances when every document was indexed; a failed run is retried from the same point.
+- Storage: the `integration_settings` table (`integration_type = 'wazuh'`, `config.sync_cursor`), or a
+  JSON file when `WAZUH_SYNC_CURSOR_FILE` is set.
+- Scheduling: set `WAZUH_SYNC_INTERVAL_SECONDS` (e.g. `60`) to run it in the background; optional
+  `WAZUH_SYNC_MIN_LEVEL` and `WAZUH_SYNC_GROUPS` (comma separated) filter what is synced.
+
 ## 2. OpenUBA anomalies -> Wazuh
 
 `WazuhEmitter` writes each anomaly as one JSON line (`{"openuba": {...}}`) to a file and/or sends
@@ -72,7 +86,7 @@ score is 70 or higher.
 
 ## Not covered yet
 
-- Incremental sync with a stored cursor and a scheduled job (today `since` is passed explicitly).
+- Live test of the incremental sync with a real Elasticsearch (`verify_wazuh.py --incremental` uses an in-memory stand-in).
 - Wazuh server API (port 55000) for agent inventory and active response.
 - Prebuilt Wazuh dashboard for OpenUBA risk scores.
 - End-to-end emitter test (file -> agent localfile -> alert in `wazuh-alerts-*`); only the rules were tested live.

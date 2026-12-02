@@ -15,6 +15,7 @@ from core.integrations.wazuh import (
 )
 
 SSH_ALERT = {
+    "id": "1721100000.1234",
     "timestamp": "2026-01-10T10:00:00.000+0000",
     "rule": {
         "id": "5710", "level": 5, "description": "sshd: attempt to login using a non-existent user",
@@ -38,6 +39,7 @@ def _resp(payload):
 
 def test_normalize_alert_with_user():
     ev = normalize_alert(SSH_ALERT)
+    assert ev["alert_id"] == "1721100000.1234"
     assert ev["entity"] == "admin" and ev["entity_type"] == "user"
     assert ev["src_ip"] == "203.0.113.9"
     assert ev["host"] == "web-01"
@@ -117,6 +119,7 @@ def test_sync_to_elasticsearch():
     assert out == {"fetched": 1, "success": 1, "failed": 0}
     docs, index = es.bulk_index.call_args.args
     assert index == "idx" and docs[0]["entity"] == "admin"
+    assert es.bulk_index.call_args.kwargs["id_field"] == "alert_id"
 
 
 def test_ping():

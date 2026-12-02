@@ -64,3 +64,29 @@ async def wazuh_sync(
     except Exception as e:
         logger.error(f"wazuh sync failed: {e}")
         raise HTTPException(status_code=502, detail=f"wazuh sync failed: {e}")
+
+
+@router.post("/sync/incremental")
+async def wazuh_sync_incremental(
+    current_user: dict = Depends(require_permission("settings", "write")),
+):
+    '''
+    sync only alerts newer than the stored cursor (safe to call repeatedly)
+    '''
+    from core.services.wazuh_sync import build_default_service
+
+    try:
+        return build_default_service().run_once()
+    except Exception as e:
+        logger.error(f"wazuh incremental sync failed: {e}")
+        raise HTTPException(status_code=502, detail=f"wazuh sync failed: {e}")
+
+
+@router.get("/sync/state")
+async def wazuh_sync_state(current_user: dict = Depends(require_permission("settings"))):
+    '''
+    show the current sync cursor
+    '''
+    from core.services.wazuh_sync import build_default_service
+
+    return {"cursor": build_default_service().store.get()}

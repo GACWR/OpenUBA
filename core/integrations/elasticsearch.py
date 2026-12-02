@@ -120,10 +120,13 @@ class ElasticsearchConnector:
         self,
         documents: List[Dict[str, Any]],
         index: str,
-        doc_type: Optional[str] = None
+        doc_type: Optional[str] = None,
+        id_field: Optional[str] = None
     ) -> Dict[str, Any]:
         '''
-        bulk index documents into elasticsearch
+        bulk index documents into elasticsearch.
+        when id_field is set and a document has that field, it is used as the
+        document _id so re-indexing the same document is idempotent.
         '''
         if not self.client:
             self.connect()
@@ -137,6 +140,8 @@ class ElasticsearchConnector:
                 }
                 if doc_type:
                     action["_type"] = doc_type
+                if id_field and doc.get(id_field):
+                    action["_id"] = str(doc[id_field])
                 actions.append(action)
             
             success, failed = bulk(

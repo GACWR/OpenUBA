@@ -209,8 +209,21 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.warning(f"model scheduler not available: {e}")
     
+    # optional: periodic incremental wazuh sync (opt-in via env)
+    wazuh_sync_scheduler = None
+    wazuh_interval = int(os.getenv("WAZUH_SYNC_INTERVAL_SECONDS", "0") or 0)
+    if wazuh_interval > 0:
+        try:
+            from core.services.wazuh_sync import start_wazuh_sync_scheduler
+            wazuh_sync_scheduler = start_wazuh_sync_scheduler(wazuh_interval)
+        except Exception as e:
+            logger.warning(f"wazuh sync scheduler not available: {e}")
+
     yield
-    
+
+    if wazuh_sync_scheduler:
+        wazuh_sync_scheduler.shutdown(wait=False)
+
     # shutdown scheduler
     if scheduler:
         try:

@@ -72,6 +72,7 @@ def normalize_alert(alert: Dict[str, Any]) -> Dict[str, Any]:
     mitre = rule.get("mitre") or {}
 
     return {
+        "alert_id": alert.get("id"),
         "timestamp": alert.get("timestamp"),
         "source": "wazuh",
         "entity": entity,
@@ -228,7 +229,7 @@ class WazuhConnector:
         events = self.fetch_events(**kwargs)
         if not events:
             return {"fetched": 0, "success": 0, "failed": 0}
-        result = es_connector.bulk_index(events, index)
+        result = es_connector.bulk_index(events, index, id_field="alert_id")
         return {"fetched": len(events), "success": result["success"], "failed": result["failed"]}
 
 
