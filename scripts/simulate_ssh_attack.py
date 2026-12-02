@@ -64,7 +64,9 @@ def main() -> int:
     while time.time() < deadline:
         for name in (args.user, "alice-lab"):
             body = {"size": 100, "sort": [{"timestamp": "desc"}],
-                    "query": {"bool": {"filter": [{"term": {"data.srcuser": name}}]}}}
+                    # failed logins carry the name in data.srcuser, successful ones in data.dstuser
+                    "query": {"bool": {"should": [{"term": {"data.srcuser": name}}, {"term": {"data.dstuser": name}}],
+                                      "minimum_should_match": 1}}}
             hits = wz._request("POST", f"/{wz.index_pattern}/_search", body)["hits"]["hits"]
             if hits:
                 found[name] = hits
