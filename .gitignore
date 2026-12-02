@@ -56,3 +56,6 @@ spark-warehouse/
 derby.log
 k8s_metrics.json
 dashboard_token.txt
+
+# local secrets
+.env
