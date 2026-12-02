@@ -29,7 +29,15 @@ USER_FIELDS = [
     "data.audit.auid",
 ]
 # placeholder accounts that are not useful as behavior entities
-IGNORED_USERS = {"", "-", "n/a", "system", "unknown", "$"}
+IGNORED_USERS = {
+    "", "-", "n/a", "unknown", "$",
+    # windows service / built-in accounts, english and portuguese locales
+    "system", "sistema", "local service", "serviço local", "servico local",
+    "network service", "serviço de rede", "servico de rede",
+    "anonymous logon", "logon anônimo", "logon anonimo",
+}
+# a trailing "$" marks a machine account (HOST$); those are hosts, not people
+
 
 
 def _get(obj: Dict[str, Any], dotted: str) -> Any:
@@ -52,8 +60,9 @@ def normalize_alert(alert: Dict[str, Any]) -> Dict[str, Any]:
     user = None
     for field in USER_FIELDS:
         value = _get(alert, field)
-        if value is not None and str(value).strip().lower() not in IGNORED_USERS:
-            user = str(value).strip()
+        text = str(value).strip() if value is not None else ""
+        if text and text.lower() not in IGNORED_USERS and not text.endswith("$"):
+            user = text
             break
 
     agent = alert.get("agent") or {}

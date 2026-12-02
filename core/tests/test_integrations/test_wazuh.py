@@ -150,3 +150,11 @@ def test_emitter_without_sink_returns_false(monkeypatch):
     monkeypatch.delenv("WAZUH_EMIT_FILE", raising=False)
     monkeypatch.delenv("WAZUH_SYSLOG_HOST", raising=False)
     assert WazuhEmitter().emit({"entity": "x"}) is False
+
+
+def test_service_and_machine_accounts_fall_back_to_host():
+    for name in ("SISTEMA", "SYSTEM", "Serviço local", "Network Service", "OS-GAMER-PC$"):
+        alert = {"timestamp": "t", "rule": {"id": "1", "level": 3}, "agent": {"id": "002", "name": "win-01"},
+                 "data": {"win": {"eventdata": {"targetUserName": name}}}}
+        ev = normalize_alert(alert)
+        assert ev["entity"] == "win-01" and ev["entity_type"] == "host", name
