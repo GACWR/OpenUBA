@@ -181,12 +181,13 @@ def build_default_service() -> WazuhSyncService:
     WAZUH_SYNC_MIN_LEVEL, WAZUH_SYNC_GROUPS (comma separated)
     '''
     from core.integrations.elasticsearch import ElasticsearchConnector
+    from core.services.wazuh_settings import build_connector
 
     cursor_file = os.getenv("WAZUH_SYNC_CURSOR_FILE")
     store = FileCursorStore(cursor_file) if cursor_file else DbCursorStore()
     groups = [g.strip() for g in os.getenv("WAZUH_SYNC_GROUPS", "").split(",") if g.strip()]
     return WazuhSyncService(
-        WazuhConnector(),
+        build_connector(),  # saved UI settings when enabled, else WAZUH_INDEXER_* env
         ElasticsearchConnector(),
         store,
         min_level=int(os.getenv("WAZUH_SYNC_MIN_LEVEL", "0")),

@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from core.auth import require_permission
-from core.integrations.wazuh import WazuhConnector
+from core.services.wazuh_settings import build_connector
 
 logger = logging.getLogger(__name__)
 
@@ -31,7 +31,7 @@ async def wazuh_status(current_user: dict = Depends(require_permission("settings
     '''
     check connectivity to the wazuh indexer
     '''
-    connector = WazuhConnector()
+    connector = build_connector()
     try:
         return {"connected": True, **connector.ping()}
     except Exception as e:
@@ -49,7 +49,7 @@ async def wazuh_sync(
     '''
     from core.integrations.elasticsearch import ElasticsearchConnector
 
-    connector = WazuhConnector()
+    connector = build_connector()
     es = ElasticsearchConnector()
     try:
         return connector.sync_to_elasticsearch(

@@ -29,6 +29,12 @@ Configuration (environment variables):
 | `WAZUH_INDEXER_PASSWORD` | empty | never commit this |
 | `WAZUH_VERIFY_TLS` | `true` | set `false` only for lab setups with self-signed certs |
 
+The connection can also be set in the UI: **Settings > Integrations > Wazuh** (indexer URL, username,
+password, TLS verification, *Test Connection*). It is stored in `integration_settings` and used by the
+API and the scheduler from the next run, with no restart. When that integration is enabled and has a URL it
+wins; otherwise the `WAZUH_INDEXER_*` variables above are used, so existing setups keep working. The
+password is masked when read back, and saving the form keeps the stored password and the sync cursor.
+
 API (requires `settings` permission):
 
 ```
