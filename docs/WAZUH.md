@@ -58,9 +58,21 @@ Install `integrations/wazuh/openuba_rules.xml` on the manager (instructions insi
 Rule `100900` fires for any OpenUBA anomaly; `100901` (level 8, MITRE T1078) fires when the risk
 score is 70 or higher.
 
+## Verified against a live Wazuh
+
+- Indexer 7.10.2 / manager 4.14.6 (Docker single-node): `scripts/verify_wazuh.py` fetched 200 alerts
+  across 4 pages, oldest-first. Only manager-host alerts existed, so user extraction is covered by
+  unit tests only.
+- Rules: `integrations/wazuh/sample_anomalies.json` pasted into Wazuh's Ruleset Test (wazuh-logtest)
+  fires 100901 (level 8, T1078) for risk 91.5 and 100900 (level 3) for risk 42. Wazuh normalizes
+  numbers (`91.5` -> `91.500000`, `42.0` -> `42`); the score regex handles both.
+- Docker deployments: create `openuba_rules.xml` from the dashboard (Server management -> Rules) or
+  mount it into the manager container at `/var/ossec/etc/rules/`; `docker cp` is lost when the
+  container is recreated.
+
 ## Not covered yet
 
 - Incremental sync with a stored cursor and a scheduled job (today `since` is passed explicitly).
 - Wazuh server API (port 55000) for agent inventory and active response.
 - Prebuilt Wazuh dashboard for OpenUBA risk scores.
-- Testing against a live Wazuh stack (tests use a faked HTTP layer).
+- End-to-end emitter test (file -> agent localfile -> alert in `wazuh-alerts-*`); only the rules were tested live.
