@@ -135,15 +135,33 @@ class WazuhDetectionService:
             )
             return str(a.id)
 
-    def run_once(self) -> Dict[str, Any]:
+    def run_once(self, dry_run: bool = False) -> Dict[str, Any]:
+        '''
+        dry_run: score and explain only (top windows by risk), store and emit nothing
+        '''
         events = load_events(self.es, self.index, self.max_events)
         result: Dict[str, Any] = {"events": int(len(events)), "windows_scored": 0, "anomalies_new": 0,
-                                  "emitted": 0, "anomalies": []}
+                                  "emitted": 0, "anomalies": [], "max_risk": 0.0}
         if events.empty:
             return result
 
         scored = score_events(events, self.window, self.min_history, self.threshold)
         result["windows_scored"] = int(len(scored))
+        result["max_risk"] = float(scored["risk_score"].max()) if not scored.empty else 0.0
+        result["entities"] = int(scored["entity_id"].nunique()) if not scored.empty else 0
+
+        if dry_run:
+            top = scored.sort_values("risk_score", ascending=False).head(10)
+            result["dry_run"] = True
+            result["threshold"] = self.threshold
+            result["report_since"] = (self._utcnow() - timedelta(hours=self.report_last_hours)).isoformat()
+            result["top_windows"] = [
+                {"entity": r["entity_id"], "risk_score": float(r["risk_score"]),
+                 "window_start": r["details"]["window_start"], "baseline": r["details"]["baseline"],
+                 "reason": r["details"]["reason"]}
+                for _, r in top.iterrows()
+            ]
+            return result
 
         model_id = self._ensure_model()
         new = select_new_anomalies(

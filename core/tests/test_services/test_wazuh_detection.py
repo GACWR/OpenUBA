@@ -93,3 +93,14 @@ def test_select_new_anomalies_filters(monkeypatch):
     ])
     out = wd.select_new_anomalies(scored, pd.Timestamp("2026-07-02T00:00:00+00:00"), set())
     assert list(out.entity_id) == ["a"]
+
+
+def test_dry_run_explains_without_storing(monkeypatch):
+    emitter = MagicMock()
+    svc = _service(monkeypatch, _events_with_burst(), emitter=emitter)
+    out = svc.run_once(dry_run=True)
+    assert out["dry_run"] is True and out["anomalies_new"] == 0
+    assert svc.stored == [] and not emitter.emit.called
+    top = out["top_windows"][0]
+    assert top["entity"] == "jdoe" and top["risk_score"] >= 70
+    assert out["max_risk"] == top["risk_score"] and out["threshold"] == 70.0
