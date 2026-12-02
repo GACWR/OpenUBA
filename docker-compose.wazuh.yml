@@ -25,9 +25,12 @@ services:
         condition: service_started
 
   frontend:
-    environment:
-      NEXT_PUBLIC_API_URL: "http://${OPENUBA_HOST:-localhost}:8000"
-      NEXT_PUBLIC_GRAPHQL_URL: "http://${OPENUBA_HOST:-localhost}:5000/graphql"
+    # Next.js inlines these at build time, so they are build args, not env
+    build:
+      args:
+        NEXT_PUBLIC_API_URL: "http://${OPENUBA_HOST:-localhost}:8000"
+        BACKEND_URL: "http://backend:8000"
+        POSTGRAPHILE_URL: "http://backend:5000"
 
 # docker-compose.yml uses this volume in the "elastic" profile but never declares it
 volumes:
