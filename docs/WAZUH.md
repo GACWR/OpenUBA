@@ -1,0 +1,66 @@
+# OpenUBA + Wazuh
+
+OpenUBA works with [Wazuh](https://wazuh.com) in both directions:
+
+```
+Wazuh agents -> Wazuh manager -> Wazuh indexer (wazuh-alerts-*)
+                                      |  (1) pull alerts
+                                      v
+                                   OpenUBA  -> models -> anomalies / risk scores
+                                      |  (2) push anomalies (JSON file / syslog)
+                                      v
+                          Wazuh rules 100900/100901 -> Wazuh alerts & dashboards
+```
+
+## 1. Wazuh alerts -> OpenUBA events
+
+`core/integrations/wazuh.py` reads alerts from the Wazuh indexer (OpenSearch REST API) and
+normalizes them into OpenUBA events. The entity is the user when one can be found
+(`data.dstuser`, `data.srcuser`, Windows `targetUserName`/`subjectUserName`, AWS, Office 365,
+GCP, auditd), otherwise the agent host. Each event keeps the rule id/level/groups, MITRE ids,
+source IP, decoder, location and full log.
+
+Configuration (environment variables):
+
+| Variable | Default | Notes |
+| --- | --- | --- |
+| `WAZUH_INDEXER_URL` | `https://localhost:9200` | Wazuh indexer |
+| `WAZUH_INDEXER_USER` | `admin` | use a read-only role in production |
+| `WAZUH_INDEXER_PASSWORD` | empty | never commit this |
+| `WAZUH_VERIFY_TLS` | `true` | set `false` only for lab setups with self-signed certs |
+
+API (requires `settings` permission):
+
+```
+GET  /api/v1/wazuh/status
+POST /api/v1/wazuh/sync   {"since": "2026-01-01T00:00:00Z", "min_level": 5, "groups": ["authentication_failed"]}
+```
+
+`sync` bulk-indexes the normalized events into the `openuba-events` Elasticsearch index, where
+existing OpenUBA datasets and models can use them. From Python:
+
+```python
+from core.integrations import WazuhConnector
+events = WazuhConnector().fetch_events(since="2026-01-01T00:00:00Z", min_level=5)
+```
+
+## 2. OpenUBA anomalies -> Wazuh
+
+`WazuhEmitter` writes each anomaly as one JSON line (`{"openuba": {...}}`) to a file and/or sends
+it over syslog UDP:
+
+| Variable | Purpose |
+| --- | --- |
+| `WAZUH_EMIT_FILE` | file a Wazuh agent monitors, e.g. `/var/log/openuba/anomalies.json` |
+| `WAZUH_SYSLOG_HOST` / `WAZUH_SYSLOG_PORT` | Wazuh manager remote syslog listener (default port 514) |
+
+Install `integrations/wazuh/openuba_rules.xml` on the manager (instructions inside the file).
+Rule `100900` fires for any OpenUBA anomaly; `100901` (level 8, MITRE T1078) fires when the risk
+score is 70 or higher.
+
+## Not covered yet
+
+- Incremental sync with a stored cursor and a scheduled job (today `since` is passed explicitly).
+- Wazuh server API (port 55000) for agent inventory and active response.
+- Prebuilt Wazuh dashboard for OpenUBA risk scores.
+- Testing against a live Wazuh stack (tests use a faked HTTP layer).

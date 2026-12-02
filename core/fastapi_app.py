@@ -280,6 +280,8 @@ app.include_router(experiments.router, prefix="/api/v1", tags=["experiments"])
 app.include_router(hyperparameters.router, prefix="/api/v1", tags=["hyperparameters"])
 app.include_router(pipelines.router, prefix="/api/v1", tags=["pipelines"])
 app.include_router(datasets.router, prefix="/api/v1", tags=["datasets"])
+from core.api_routers import wazuh
+app.include_router(wazuh.router, prefix="/api/v1", tags=["wazuh"])
 app.include_router(sdk.router, prefix="/api/v1", tags=["sdk"])
 
 
