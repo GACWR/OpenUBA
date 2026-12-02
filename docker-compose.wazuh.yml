@@ -21,9 +21,14 @@ services:
       WAZUH_VERIFY_TLS: "${WAZUH_VERIFY_TLS:-true}"
       WAZUH_SYNC_INTERVAL_SECONDS: "${WAZUH_SYNC_INTERVAL_SECONDS:-0}"
     depends_on:
-      - elasticsearch
+      elasticsearch:
+        condition: service_started
 
   frontend:
     environment:
       NEXT_PUBLIC_API_URL: "http://${OPENUBA_HOST:-localhost}:8000"
       NEXT_PUBLIC_GRAPHQL_URL: "http://${OPENUBA_HOST:-localhost}:5000/graphql"
+
+# docker-compose.yml uses this volume in the "elastic" profile but never declares it
+volumes:
+  elasticsearch-data:
