@@ -205,11 +205,22 @@ def start_wazuh_sync_scheduler(interval_seconds: int):
         logger.warning("apscheduler not installed, wazuh sync scheduling unavailable")
         return None
 
+    detect = os.getenv("WAZUH_DETECT_ENABLED", "false").lower() in ("1", "true", "yes")
+
     def job():
         try:
             logger.info(f"wazuh sync: {build_default_service().run_once()}")
         except Exception as e:
             logger.error(f"wazuh sync failed: {e}")
+            return
+        if detect:
+            try:
+                from core.services.wazuh_detection import build_default_detector
+                res = build_default_detector().run_once()
+                logger.info(f"wazuh detection: {res['anomalies_new']} new anomalies "
+                            f"({res['windows_scored']} windows, {res['events']} events)")
+            except Exception as e:
+                logger.error(f"wazuh detection failed: {e}")
 
     scheduler = BackgroundScheduler()
     scheduler.add_job(job, "interval", seconds=interval_seconds, id="wazuh_sync",

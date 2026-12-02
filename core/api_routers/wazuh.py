@@ -90,3 +90,20 @@ async def wazuh_sync_state(current_user: dict = Depends(require_permission("sett
     from core.services.wazuh_sync import build_default_service
 
     return {"cursor": build_default_service().store.get()}
+
+
+@router.post("/detect")
+async def wazuh_detect(
+    current_user: dict = Depends(require_permission("anomalies", "write")),
+):
+    '''
+    score Wazuh events per entity and store new anomalies (shown in Anomalies).
+    run /sync/incremental first so recent alerts are available.
+    '''
+    from core.services.wazuh_detection import build_default_detector
+
+    try:
+        return build_default_detector().run_once()
+    except Exception as e:
+        logger.error(f"wazuh detection failed: {e}")
+        raise HTTPException(status_code=502, detail=f"wazuh detection failed: {e}")

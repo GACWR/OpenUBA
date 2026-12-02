@@ -58,6 +58,27 @@ called repeatedly (or scheduled). `GET /api/v1/wazuh/sync/state` shows the curso
 - Scheduling: set `WAZUH_SYNC_INTERVAL_SECONDS` (e.g. `60`) to run it in the background; optional
   `WAZUH_SYNC_MIN_LEVEL` and `WAZUH_SYNC_GROUPS` (comma separated) filter what is synced.
 
+## Detecting anomalies from Wazuh data
+
+`core/detection/wazuh_behavior.py` is a white-box, per-entity behavior baseline. Alerts are grouped per
+entity (user, else host) and time window (default 1 h). Each window gets features: alert count, distinct
+rules, distinct source IPs, max/mean rule level, authentication failures, high-severity alerts and MITRE
+tactics. A window is compared with the entity's **own history** (median / MAD robust z-score; only
+increases count) or, for entities with fewer than 6 windows, with its **peers** of the same type. The risk
+score (0-100) is `100 * (1 - exp(-z / 4))`; `details.reason` lists the features that deviated
+(e.g. `n_auth_fail=60 (usual 0)`).
+
+- `POST /api/v1/wazuh/detect` scores the synced events, stores **new** anomalies (visible in the Anomalies
+  page; the same entity + window is never reported twice) and, with `WAZUH_DETECT_EMIT=true`, sends them
+  back to Wazuh (section 2). Only windows from the last `WAZUH_DETECT_REPORT_HOURS` (24) are reported.
+- Automatic: `WAZUH_SYNC_INTERVAL_SECONDS=60` + `WAZUH_DETECT_ENABLED=true` syncs and then detects every minute.
+- Same engine as the `wazuh-behavior-anomaly` library model for sandboxed/Kubernetes execution.
+- Demo without real attacks: `scripts/seed_wazuh_demo.py` injects synthetic events (user `demo-bob` gets an
+  SSH brute-force burst); `--remove` deletes them.
+
+Limits: it needs a few hours of history to learn what is normal; a brand-new Wazuh install produces few
+baselines. It sees only what Wazuh alerts on (rule-matched events), not raw logs.
+
 ## 2. OpenUBA anomalies -> Wazuh
 
 `WazuhEmitter` writes each anomaly as one JSON line (`{"openuba": {...}}`) to a file and/or sends
