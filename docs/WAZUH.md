@@ -89,6 +89,19 @@ it over syslog UDP:
 | `WAZUH_EMIT_FILE` | file a Wazuh agent monitors, e.g. `/var/log/openuba/anomalies.json` |
 | `WAZUH_SYSLOG_HOST` / `WAZUH_SYSLOG_PORT` | Wazuh manager remote syslog listener (default port 514) |
 
+Manager side for syslog (`ossec.conf`, then restart the manager; publish `514/udp` when it runs in Docker):
+
+```xml
+<remote>
+  <connection>syslog</connection>
+  <port>514</port>
+  <protocol>udp</protocol>
+  <allowed-ips>192.168.3.0/24</allowed-ips>
+</remote>
+```
+
+Check the whole path with `python scripts/verify_wazuh_emit.py` (needs `WAZUH_SYSLOG_HOST` and the indexer variables).
+
 Install `integrations/wazuh/openuba_rules.xml` on the manager (instructions inside the file).
 Rule `100900` fires for any OpenUBA anomaly; `100901` (level 8, MITRE T1078) fires when the risk
 score is 70 or higher.
@@ -105,6 +118,13 @@ score is 70 or higher.
   passed 11/11 (cursor insert/update/upsert in `integration_settings`, idempotent `_id` indexing, full sync:
   702 alerts first run, 5 on the second, 702 docs in the index, cursor persisted in Postgres).
   The background scheduler (`WAZUH_SYNC_INTERVAL_SECONDS`) is not yet exercised live.
+- Emitter end to end (OpenUBA VM -> syslog UDP 514 -> Wazuh manager in Docker -> indexer):
+  `scripts/verify_wazuh_emit.py` passed: a risk-91.5 anomaly fired rule 100901 (level 8) and a risk-42
+  anomaly fired 100900 (level 3), both read back from `wazuh-alerts-*`. Findings: the syslog payload must be
+  bare JSON, because the builtin `json` decoder only matches a line starting with `{` (with any syslog
+  header wazuh-logtest reports "No decoder matched"); the manager needs one `<remote>` block with
+  `<connection>syslog</connection>` and the UDP port published (`514:514/udp`); duplicate blocks log
+  `Unable to Bind port '514'`.
 - Docker deployments: create `openuba_rules.xml` from the dashboard (Server management -> Rules) or
   mount it into the manager container at `/var/ossec/etc/rules/`; `docker cp` is lost when the
   container is recreated.
@@ -113,4 +133,4 @@ score is 70 or higher.
 
 - Wazuh server API (port 55000) for agent inventory and active response.
 - Prebuilt Wazuh dashboard for OpenUBA risk scores.
-- End-to-end emitter test (file -> agent localfile -> alert in `wazuh-alerts-*`); only the rules were tested live.
+- Emitter via file + agent `localfile` (only the syslog path was tested end to end).
