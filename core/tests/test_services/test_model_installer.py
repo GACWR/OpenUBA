@@ -60,3 +60,18 @@ def test_install_model_from_local_fs():
         del os.environ["LOCAL_MODEL_CODE_PATH"]
         del os.environ["MODEL_STORAGE_PATH"]
 
+
+
+def test_verify_model_files_detects_tampering(tmp_path):
+    '''
+    a changed file must fail verification outside dev mode
+    '''
+    from core.hash import HashFile
+    (tmp_path / "MODEL.py").write_text("def run(): pass")
+    good = HashFile(str(tmp_path / "MODEL.py")).result
+    installer = ModelInstaller(dev_mode=False)
+    components = [{"filename": "MODEL.py", "file_hash": good}]
+    assert installer._verify_model_files(tmp_path, components) is True
+    assert installer._verify_model_files(tmp_path, [{"filename": "MODEL.py", "file_hash": good.upper()}]) is True
+    (tmp_path / "MODEL.py").write_text("def run(): import os")
+    assert installer._verify_model_files(tmp_path, components) is False

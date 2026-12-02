@@ -6,7 +6,6 @@ supports both code and weights registries
 
 import os
 import logging
-import hashlib
 import shutil
 from typing import Dict, Any, Optional, List
 from pathlib import Path
@@ -14,6 +13,7 @@ from uuid import UUID
 import yaml
 import json
 
+from core.hash import HashLargeFile
 from core.db import get_db_context
 from core.repositories.model_repository import ModelRepository
 from core.registry import RegistryService
@@ -247,13 +247,16 @@ class ModelInstaller:
             # verify file hash
             if expected_file_hash:
                 actual_hash = self._hash_file(file_path)
-                if actual_hash != expected_file_hash:
+                if actual_hash.lower() != str(expected_file_hash).strip().lower():
                     logger.error(
                         f"hash mismatch for {filename}: "
                         f"expected {expected_file_hash}, got {actual_hash}"
                     )
                     if not self.dev_mode:
                         return False
+
+            else:
+                logger.warning(f"no file_hash in manifest for {filename}, integrity not verified")
 
             # verify data hash if provided
             if expected_data_hash:
@@ -280,11 +283,7 @@ class ModelInstaller:
         '''
         compute sha256 hash of a file
         '''
-        sha256_hash = hashlib.sha256()
-        with open(file_path, "rb") as f:
-            for byte_block in iter(lambda: f.read(4096), b""):
-                sha256_hash.update(byte_block)
-        return sha256_hash.hexdigest()
+        return HashLargeFile(file_path).result
 
     def discover_local_models(self) -> None:
         '''
