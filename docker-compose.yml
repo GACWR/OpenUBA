@@ -57,10 +57,9 @@ services:
       NEXT_PUBLIC_GRAPHQL_URL: http://localhost:5000/graphql
     depends_on:
       - backend
-    volumes:
-      - ./interface:/app
-      - /app/node_modules
-      - /app/.next
+    # note: no source bind mount. the image is a production Next.js standalone
+    # build; mounting ./interface over /app hides its server.js (and runs the
+    # legacy Electron interface/server.js instead).
 
   # optional: spark master
   spark-master:

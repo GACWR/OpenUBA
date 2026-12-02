@@ -24,6 +24,12 @@ COPY interface/tsconfig.json ./
 COPY interface/components.json ./
 # bake graphql URL as relative path so browser proxies through Next.js server
 ENV NEXT_PUBLIC_GRAPHQL_URL=/graphql
+# these are inlined at build time by Next.js (env + rewrites in next.config.js);
+# override with --build-arg / compose build.args when not running on localhost
+ARG NEXT_PUBLIC_API_URL=http://localhost:8000
+ARG BACKEND_URL=http://localhost:8000
+ARG POSTGRAPHILE_URL=http://postgraphile:5000
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL     BACKEND_URL=$BACKEND_URL     POSTGRAPHILE_URL=$POSTGRAPHILE_URL
 RUN npm run build
 
 # production image
