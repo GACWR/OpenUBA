@@ -17,8 +17,9 @@ RUN apt-get update && apt-get install -y \
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# install postgraphile globally
-RUN npm install -g postgraphile
+# install postgraphile globally. pinned to v4: v5 has a different CLI (no --cors/--simple-subscriptions)
+# and core/graphql/postgraphile.py starts it with the v4 flags
+RUN npm install -g postgraphile@4
 
 # copy application code
 COPY core/ ./core/
