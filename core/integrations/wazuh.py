@@ -290,10 +290,10 @@ class WazuhEmitter:
         if self.syslog_host:
             sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             try:
-                # RFC3164 (PRI, "Mmm dd hh:mm:ss", host, tag) so the wazuh syslog predecoder
-                # extracts program_name=openuba and hands the bare json to the json decoder
-                stamp = datetime.now().strftime("%b %e %H:%M:%S")
-                msg = f"<14>{stamp} {socket.gethostname()} openuba: {line}"
+                # bare json on purpose: wazuh's builtin "json" decoder only matches a line that
+                # starts with "{". a syslog header (even valid RFC3164) leaves "No decoder matched"
+                # and rules 100900/100901 never fire (verified with wazuh-logtest on 4.14).
+                msg = line
                 sock.sendto(msg.encode(), (self.syslog_host, self.syslog_port))
                 ok = True
             finally:
