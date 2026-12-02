@@ -290,7 +290,11 @@ class WazuhEmitter:
         if self.syslog_host:
             sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             try:
-                sock.sendto(f"<14>openuba: {line}".encode(), (self.syslog_host, self.syslog_port))
+                # RFC3164 (PRI, "Mmm dd hh:mm:ss", host, tag) so the wazuh syslog predecoder
+                # extracts program_name=openuba and hands the bare json to the json decoder
+                stamp = datetime.now().strftime("%b %e %H:%M:%S")
+                msg = f"<14>{stamp} {socket.gethostname()} openuba: {line}"
+                sock.sendto(msg.encode(), (self.syslog_host, self.syslog_port))
                 ok = True
             finally:
                 sock.close()

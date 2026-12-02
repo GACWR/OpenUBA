@@ -158,3 +158,15 @@ def test_service_and_machine_accounts_fall_back_to_host():
                  "data": {"win": {"eventdata": {"targetUserName": name}}}}
         ev = normalize_alert(alert)
         assert ev["entity"] == "win-01" and ev["entity_type"] == "host", name
+
+
+def test_syslog_message_is_rfc3164(monkeypatch):
+    import re
+    from unittest.mock import patch
+    with patch("core.integrations.wazuh.socket.socket") as sock_cls:
+        sock = sock_cls.return_value
+        assert WazuhEmitter(syslog_host="wz", syslog_port=514).emit({"entity": "jdoe", "risk_score": 80}) is True
+        data, addr = sock.sendto.call_args.args
+    msg = data.decode()
+    assert addr == ("wz", 514)
+    assert re.match(r"^<14>[A-Z][a-z]{2} [ \d]\d \d\d:\d\d:\d\d \S+ openuba: \{\"openuba\":", msg), msg
