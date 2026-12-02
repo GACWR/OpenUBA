@@ -80,13 +80,16 @@ score is 70 or higher.
 - Rules: `integrations/wazuh/sample_anomalies.json` pasted into Wazuh's Ruleset Test (wazuh-logtest)
   fires 100901 (level 8, T1078) for risk 91.5 and 100900 (level 3) for risk 42. Wazuh normalizes
   numbers (`91.5` -> `91.500000`, `42.0` -> `42`); the score regex handles both.
+- Incremental sync against real PostgreSQL 15 + Elasticsearch 8.11: `scripts/verify_wazuh_storage.py --wazuh`
+  passed 11/11 (cursor insert/update/upsert in `integration_settings`, idempotent `_id` indexing, full sync:
+  702 alerts first run, 5 on the second, 702 docs in the index, cursor persisted in Postgres).
+  The background scheduler (`WAZUH_SYNC_INTERVAL_SECONDS`) is not yet exercised live.
 - Docker deployments: create `openuba_rules.xml` from the dashboard (Server management -> Rules) or
   mount it into the manager container at `/var/ossec/etc/rules/`; `docker cp` is lost when the
   container is recreated.
 
 ## Not covered yet
 
-- Live test of the incremental sync with a real Elasticsearch (`verify_wazuh.py --incremental` uses an in-memory stand-in).
 - Wazuh server API (port 55000) for agent inventory and active response.
 - Prebuilt Wazuh dashboard for OpenUBA risk scores.
 - End-to-end emitter test (file -> agent localfile -> alert in `wazuh-alerts-*`); only the rules were tested live.
