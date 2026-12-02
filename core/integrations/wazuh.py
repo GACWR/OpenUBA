@@ -138,6 +138,14 @@ class WazuhConnector:
         if verify_tls is None:
             verify_tls = os.getenv("WAZUH_VERIFY_TLS", "true").lower() not in ("0", "false", "no")
         self.verify_tls = verify_tls
+        if not self.verify_tls:
+            # one clear warning instead of an InsecureRequestWarning per request
+            logger.warning("wazuh tls verification is disabled; use only for lab setups")
+            try:
+                import urllib3
+                urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+            except ImportError:
+                pass
         self.index_pattern = index_pattern
         self.timeout = timeout
         self._session = session
