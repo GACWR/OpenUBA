@@ -1,6 +1,6 @@
 '''
 Copyright 2019-Present The OpenUBA Platform Authors
-settings api router — CRUD for integration settings (LLM providers, ES, Spark)
+settings api router — CRUD for integration settings (LLM providers, ES, Spark, Wazuh)
 '''
 
 import logging
@@ -17,7 +17,7 @@ from core.auth import require_permission
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
-VALID_INTEGRATION_TYPES = {"ollama", "openai", "claude", "gemini", "elasticsearch", "spark"}
+VALID_INTEGRATION_TYPES = {"ollama", "openai", "claude", "gemini", "elasticsearch", "spark", "wazuh"}
 
 
 class IntegrationConfigUpdate(BaseModel):
@@ -119,6 +119,12 @@ async def update_integration(
         raise HTTPException(status_code=400, detail=f"invalid integration type: {integration_type}")
 
     with get_db_context() as db:
+        # keep what the form does not own: the wazuh sync cursor, and a secret the UI sent back masked/empty
+        existing = db.execute(text(
+            "SELECT config FROM integration_settings WHERE integration_type = :t"
+        ), {"t": integration_type}).fetchone()
+        new_config = _merge_config(dict(existing[0]) if existing and existing[0] else {}, body.config)
+
         # upsert
         db.execute(text(
             "INSERT INTO integration_settings (integration_type, enabled, config) "
@@ -129,7 +135,7 @@ async def update_integration(
         ), {
             "t": integration_type,
             "e": body.enabled,
-            "c": _serialize_config(body.config),
+            "c": _serialize_config(new_config),
         })
         db.commit()
 
@@ -183,6 +189,8 @@ async def test_integration(
             return await _test_elasticsearch(config)
         elif integration_type == "spark":
             return await _test_spark(config)
+        elif integration_type == "wazuh":
+            return await _test_wazuh(config)
     except Exception as e:
         logger.error(f"test {integration_type} failed: {e}")
         return {"status": "error", "message": str(e)}
@@ -283,10 +291,48 @@ async def _test_spark(config: dict) -> dict:
         return {"status": "error", "message": f"HTTP {resp.status_code}"}
 
 
+async def _test_wazuh(config: dict) -> dict:
+    url = config.get("url", "")
+    if not url:
+        return {"status": "error", "message": "url not configured"}
+    auth = (config.get("username") or "admin", config.get("password") or "")
+    async with httpx.AsyncClient(timeout=10.0, verify=bool(config.get("verify_tls", True))) as client:
+        resp = await client.get(url.rstrip("/"), auth=auth)
+        if resp.status_code == 200:
+            data = resp.json()
+            return {
+                "status": "connected",
+                "cluster_name": data.get("cluster_name", ""),
+                "version": data.get("version", {}).get("number", ""),
+            }
+        if resp.status_code == 401:
+            return {"status": "error", "message": "HTTP 401: wrong username or password"}
+        return {"status": "error", "message": f"HTTP {resp.status_code}"}
+
+
+SECRET_KEYS = ("api_key", "password")
+# keys written by the server, never by the settings form
+SERVER_MANAGED_KEYS = ("sync_cursor",)
+
+
+def _merge_config(existing: dict, incoming: dict) -> dict:
+    '''new config from the form, keeping server-managed keys and secrets the form did not change'''
+    merged = dict(incoming)
+    for key in SERVER_MANAGED_KEYS:  # the form echoes a stale copy: the stored value always wins
+        merged.pop(key, None)
+        if key in existing:
+            merged[key] = existing[key]
+    masked_existing = _mask_sensitive_fields(existing)
+    for key in SECRET_KEYS:
+        if existing.get(key) and merged.get(key) in (None, "", masked_existing.get(key)):
+            merged[key] = existing[key]
+    return merged
+
+
 def _mask_sensitive_fields(config: dict) -> dict:
-    '''mask api keys in config for safe display'''
+    '''mask api keys and passwords in config for safe display'''
     masked = dict(config)
-    for key in ("api_key",):
+    for key in SECRET_KEYS:
         if key in masked and masked[key]:
             val = str(masked[key])
             if len(val) > 8:

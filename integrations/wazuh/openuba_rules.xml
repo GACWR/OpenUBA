@@ -1,0 +1,26 @@
+<!--
+  Wazuh rules for OpenUBA anomalies (emitted as JSON lines by WazuhEmitter).
+  Install: copy to /var/ossec/etc/rules/openuba_rules.xml on the Wazuh manager
+  and restart it. The built-in JSON decoder extracts the "openuba.*" fields.
+  Monitor the emitted file from an agent's ossec.conf:
+    <localfile>
+      <log_format>json</log_format>
+      <location>/var/log/openuba/anomalies.json</location>
+    </localfile>
+-->
+<group name="openuba,ueba,">
+  <rule id="100900" level="3">
+    <decoded_as>json</decoded_as>
+    <field name="openuba.entity">\.+</field>
+    <description>OpenUBA: behavior anomaly for $(openuba.entity)</description>
+  </rule>
+
+  <rule id="100901" level="8">
+    <if_sid>100900</if_sid>
+    <field name="openuba.risk_score" type="pcre2">^(7\d|8\d|9\d|100)(\.\d+)?$</field>
+    <description>OpenUBA: high risk behavior for $(openuba.entity) (score $(openuba.risk_score), model $(openuba.model))</description>
+    <mitre>
+      <id>T1078</id>
+    </mitre>
+  </rule>
+</group>

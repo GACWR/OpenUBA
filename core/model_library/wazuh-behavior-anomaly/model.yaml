@@ -1,0 +1,18 @@
+name: wazuh-behavior-anomaly
+version: 1.0.0
+runtime: sklearn
+description: Per-entity behavior baseline over Wazuh alerts (alert volume, distinct rules/IPs, severity, auth failures, MITRE tactics). Flags windows that deviate from the entity's own history using robust z-scores. Explainable, no training required.
+registered_by: local
+parameters:
+  window:
+    type: string
+    default: 1h
+    description: Time window used to aggregate alerts per entity (pandas offset alias, e.g. 15min, 1h).
+  min_history:
+    type: integer
+    default: 6
+    description: Windows of history an entity needs before its own baseline is used; otherwise the peer baseline of the same entity_type is used.
+  anomaly_threshold:
+    type: float
+    default: 70
+    description: Risk score (0-100) at or above which a window is reported as an anomaly.

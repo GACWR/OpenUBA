@@ -22,7 +22,7 @@ function getAuthHeaders(): Record<string, string> {
     return token ? { Authorization: `Bearer ${token}` } : {}
 }
 
-type IntegrationType = 'ollama' | 'openai' | 'claude' | 'gemini' | 'elasticsearch' | 'spark'
+type IntegrationType = 'ollama' | 'openai' | 'claude' | 'gemini' | 'elasticsearch' | 'spark' | 'wazuh'
 
 interface IntegrationDef {
     type: IntegrationType
@@ -140,6 +140,20 @@ const INTEGRATION_DEFS: IntegrationDef[] = [
                     { value: 'cluster', label: 'Cluster' },
                 ],
             },
+        ],
+    },
+    {
+        type: 'wazuh',
+        name: 'Wazuh',
+        description: 'Wazuh SIEM indexer: alerts feed the anomaly detection',
+        category: 'data',
+        icon: <Shield className="h-5 w-5" />,
+        color: 'text-sky-500 bg-sky-500/10',
+        fields: [
+            { key: 'url', label: 'Indexer URL', type: 'text', placeholder: 'https://wazuh-indexer:9200', required: true },
+            { key: 'username', label: 'Username', type: 'text', placeholder: 'admin', required: true },
+            { key: 'password', label: 'Password', type: 'password', placeholder: '', required: true },
+            { key: 'verify_tls', label: 'Verify TLS certificate', type: 'toggle' },
         ],
     },
 ]
@@ -310,8 +324,14 @@ function IntegrationsPanel() {
 
     const openConfigPanel = (type: IntegrationType) => {
         const existing = integrations.find(i => i.integration_type === type)
+        // a toggle that was never saved is shown on, so store that value instead of leaving it undefined
+        const toggleDefaults: Record<string, boolean> = {}
+        INTEGRATION_DEFS.find(d => d.type === type)?.fields
+            .filter(f => f.type === 'toggle')
+            .forEach(f => { toggleDefaults[f.key] = true })
         setFormData({
             enabled: existing?.enabled ?? false,
+            ...toggleDefaults,
             ...existing?.config ?? {},
         })
         setTestResult(null)
