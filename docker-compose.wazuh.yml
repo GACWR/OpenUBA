@@ -1,0 +1,29 @@
+# Run OpenUBA with Elasticsearch and the Wazuh integration:
+#
+#   cat > .env <<EOF
+#   OPENUBA_HOST=<ip or hostname you browse OpenUBA at>
+#   WAZUH_INDEXER_URL=https://<wazuh-host>:9200
+#   WAZUH_INDEXER_USER=admin
+#   WAZUH_INDEXER_PASSWORD=<password>
+#   WAZUH_VERIFY_TLS=false
+#   EOF
+#   docker compose -f docker-compose.yml -f docker-compose.wazuh.yml --profile elastic up -d --build
+#
+# .env is git-ignored; never commit credentials. See docs/WAZUH.md.
+services:
+  backend:
+    environment:
+      CORS_ORIGINS: "http://localhost:3000,http://${OPENUBA_HOST:-localhost}:3000"
+      ELASTICSEARCH_HOST: "http://elasticsearch:9200"
+      WAZUH_INDEXER_URL: "${WAZUH_INDEXER_URL:-https://localhost:9200}"
+      WAZUH_INDEXER_USER: "${WAZUH_INDEXER_USER:-admin}"
+      WAZUH_INDEXER_PASSWORD: "${WAZUH_INDEXER_PASSWORD:-}"
+      WAZUH_VERIFY_TLS: "${WAZUH_VERIFY_TLS:-true}"
+      WAZUH_SYNC_INTERVAL_SECONDS: "${WAZUH_SYNC_INTERVAL_SECONDS:-0}"
+    depends_on:
+      - elasticsearch
+
+  frontend:
+    environment:
+      NEXT_PUBLIC_API_URL: "http://${OPENUBA_HOST:-localhost}:8000"
+      NEXT_PUBLIC_GRAPHQL_URL: "http://${OPENUBA_HOST:-localhost}:5000/graphql"
