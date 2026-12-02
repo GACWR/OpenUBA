@@ -47,11 +47,17 @@ def main() -> int:
     found = {}
     deadline = time.time() + args.timeout
     while time.time() < deadline and len(found) < len(sent):
-        for alert in wz.iter_alerts(max_alerts=200, since=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 600))):
-            blob = str(alert)
-            for rule, anomaly in sent.items():
-                if anomaly["entity"] in blob and rule not in found:
-                    found[rule] = alert
+        for rule, anomaly in sent.items():
+            if rule in found:
+                continue
+            # look the alert up by its unique entity name instead of paging through recent alerts
+            body = {"size": 5, "sort": [{"timestamp": "desc"}],
+                    "query": {"query_string": {"query": f'"{anomaly["entity"]}"', "fields": ["full_log", "data.openuba.entity"]}}}
+            hits = wz._request("POST", f"/{wz.index_pattern}/_search", body)["hits"]["hits"]
+            for hit in hits:
+                if str(hit["_source"].get("rule", {}).get("id")) == rule:
+                    found[rule] = hit["_source"]
+                    break
         if len(found) < len(sent):
             time.sleep(5)
 
