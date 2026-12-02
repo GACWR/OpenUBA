@@ -13,6 +13,16 @@ limitations under the License.
 from hashlib import sha256
 import logging
 
+CHUNK_SIZE = 1024 * 1024
+
+
+def _hash_file_chunked(filename, chunk_size: int = CHUNK_SIZE) -> str:
+    sha256_hash = sha256()
+    with open(filename, "rb") as f:
+        for block in iter(lambda: f.read(chunk_size), b""):
+            sha256_hash.update(block)
+    return sha256_hash.hexdigest()
+
 '''
 @name Hash
 @description
@@ -34,24 +44,16 @@ class HashData(Hash):
 
 '''
 @name HashFile
-@description
+@description hash a file's contents (streamed in chunks, safe for large files)
 '''
 class HashFile(Hash):
     def __init__(self, filename):
-        with open(filename,"rb") as f:
-            bytes = f.read()
-            readable_hash = self.hash(bytes).hexdigest();
-        self.result: str = readable_hash
+        self.result: str = _hash_file_chunked(filename)
 
 '''
 @name HashLargeFile
-@description
+@description hash a large file without loading it into memory
 '''
 class HashLargeFile(Hash):
-    def __init__(self):
-        sha256_hash = hashlib.sha256()
-        with open(filename,"rb") as f:
-            # update hash string value in blocks of 4K
-            for byte_block in iter(lambda: f.read(4096),b""):
-                sha256_hash.update(byte_block)
-            self.result = sha256_hash.hexdigest()
+    def __init__(self, filename, chunk_size: int = CHUNK_SIZE):
+        self.result: str = _hash_file_chunked(filename, chunk_size)
