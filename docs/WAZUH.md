@@ -131,6 +131,10 @@ score is 70 or higher.
   header wazuh-logtest reports "No decoder matched"); the manager needs one `<remote>` block with
   `<connection>syslog</connection>` and the UDP port published (`514:514/udp`); duplicate blocks log
   `Unable to Bind port '514'`.
+- User extraction on real alerts: `scripts/simulate_ssh_attack.py` sent sshd syslog lines (40 failed logins for
+  one user from 25 IPs, 1 successful login for another) to the manager. Wazuh's own sshd decoder produced rule 5710
+  (`data.srcuser` + `data.srcip`) and 5715 (the user of a successful login is in `data.dstuser`); both normalized to
+  `entity_type: user` with the right entity and source IP (PASSED against a live manager).
 - Docker deployments: create `openuba_rules.xml` from the dashboard (Server management -> Rules) or
   mount it into the manager container at `/var/ossec/etc/rules/`; `docker cp` is lost when the
   container is recreated.
