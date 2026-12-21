@@ -1,0 +1,47 @@
+{
+  "integration": "7a89be47-ebc2-4718-8e2d-a0af0d6b0582",
+  "resource": {
+    "enabled": true,
+    "name": "decoder/sshd-auth/0",
+    "metadata": {
+      "title": "OpenSSH authentication",
+      "description": "Extracts user, source address and outcome from sshd password logins forwarded by rsyslog (RFC3339 timestamp)",
+      "author": "HomeLab Bitten Security",
+      "versions": ["Wazuh 5.*"],
+      "compatibility": "sshd lines like: 2026-12-21T03:17:25+00:00 host sshd[4039]: Failed password for invalid user bob from 203.0.113.24 port 40039 ssh2",
+      "module": "sshd"
+    },
+    "parents": ["decoder/lab-root/0"],
+    "check": [
+      {"event.original": "contains(\"sshd[\")"}
+    ],
+    "normalize": [
+      {
+        "parse|event.original": [
+          "<_ts> <_host> sshd[<process.pid>]: <_verb> password for invalid user <user.name> from <source.ip> port <source.port> ssh2",
+          "<_ts> <_host> sshd[<process.pid>]: <_verb> password for <user.name> from <source.ip> port <source.port> ssh2"
+        ]
+      },
+      {
+        "check": [{"_verb": "string_eq(\"Failed\")"}],
+        "map": [
+          {"event.kind": "event"},
+          {"event.category": "authentication"},
+          {"event.action": "ssh-authentication-failure"},
+          {"event.outcome": "failure"},
+          {"process.name": "sshd"}
+        ]
+      },
+      {
+        "check": [{"_verb": "string_eq(\"Accepted\")"}],
+        "map": [
+          {"event.kind": "event"},
+          {"event.category": "authentication"},
+          {"event.action": "ssh-authentication-success"},
+          {"event.outcome": "success"},
+          {"process.name": "sshd"}
+        ]
+      }
+    ]
+  }
+}

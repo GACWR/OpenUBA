@@ -1,0 +1,87 @@
+{
+  "integration": "7a89be47-ebc2-4718-8e2d-a0af0d6b0582",
+  "resource": {
+    "enabled": true,
+    "name": "decoder/openuba-anomaly/0",
+    "metadata": {
+      "title": "OpenUBA anomaly",
+      "description": "Decodes OpenUBA behavior anomaly JSON lines; the entity goes to user.name, source.ip or host.name by its type",
+      "author": "HomeLab Bitten Security",
+      "versions": [
+        "Wazuh 5.*"
+      ],
+      "compatibility": "OpenUBA WazuhEmitter",
+      "module": "openuba"
+    },
+    "parents": [
+      "decoder/lab-root/0"
+    ],
+    "check": [
+      {
+        "event.original": "starts_with(\"{\\\"openuba\\\"\")"
+      }
+    ],
+    "normalize": [
+      {
+        "parse|event.original": [
+          "<_tmp_json/json>"
+        ]
+      },
+      {
+        "map": [
+          {
+            "event.kind": "event"
+          },
+          {
+            "event.module": "openuba"
+          },
+          {
+            "event.dataset": "openuba.anomaly"
+          },
+          {
+            "event.risk_score": "$_tmp_json.openuba.risk_score"
+          },
+          {
+            "message": "$_tmp_json.openuba.description"
+          }
+        ]
+      },
+      {
+        "check": [
+          {
+            "_tmp_json.openuba.entity_type": "string_eq(\"user\")"
+          }
+        ],
+        "map": [
+          {
+            "user.name": "$_tmp_json.openuba.entity"
+          }
+        ]
+      },
+      {
+        "check": [
+          {
+            "_tmp_json.openuba.entity_type": "string_eq(\"ip\")"
+          }
+        ],
+        "map": [
+          {
+            "source.ip": "$_tmp_json.openuba.entity"
+          }
+        ]
+      },
+      {
+        "check": [
+          {
+            "_tmp_json.openuba.entity_type": "string_eq(\"host\")"
+          }
+        ],
+        "map": [
+          {
+            "host.name": "$_tmp_json.openuba.entity"
+          }
+        ]
+      }
+    ]
+  }
+}

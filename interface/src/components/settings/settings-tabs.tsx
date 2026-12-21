@@ -2,6 +2,7 @@
 
 import React from 'react'
 
+import { useAiAssistantEnabled } from "@/lib/ai-assistant-pref"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -22,7 +23,7 @@ function getAuthHeaders(): Record<string, string> {
     return token ? { Authorization: `Bearer ${token}` } : {}
 }
 
-type IntegrationType = 'ollama' | 'openai' | 'claude' | 'gemini' | 'elasticsearch' | 'spark'
+type IntegrationType = 'ollama' | 'openai' | 'claude' | 'gemini' | 'elasticsearch' | 'spark' | 'wazuh'
 
 interface IntegrationDef {
     type: IntegrationType
@@ -142,6 +143,21 @@ const INTEGRATION_DEFS: IntegrationDef[] = [
             },
         ],
     },
+    {
+        type: 'wazuh',
+        name: 'Wazuh',
+        description: 'Wazuh SIEM indexer: alerts feed the anomaly detection',
+        category: 'data',
+        icon: <Shield className="h-5 w-5" />,
+        color: 'text-sky-500 bg-sky-500/10',
+        fields: [
+            { key: 'url', label: 'Indexer URL', type: 'text', placeholder: 'https://wazuh-indexer:9200', required: true },
+            { key: 'username', label: 'Username', type: 'text', placeholder: 'admin', required: true },
+            { key: 'password', label: 'Password', type: 'password', placeholder: '', required: true },
+            { key: 'index_pattern', label: 'Index pattern (optional; empty = auto)', type: 'text', placeholder: '4.x: wazuh-alerts-*  |  5.x: wazuh-findings-v5-* or wazuh-events-v5-*' },
+            { key: 'verify_tls', label: 'Verify TLS certificate', type: 'toggle' },
+        ],
+    },
 ]
 
 interface IntegrationState {
@@ -156,6 +172,7 @@ export function SettingsTabs() {
     const { user } = useAuth()
     const isAdmin = user?.role === 'admin'
     const isManager = user?.role === 'manager' || isAdmin
+    const [aiEnabled, setAiEnabled] = useAiAssistantEnabled()
 
     return (
         <Tabs defaultValue="general" className="space-y-4">
@@ -208,6 +225,14 @@ export function SettingsTabs() {
                                 <p className="text-sm text-muted-foreground">Automatically refresh dashboard data every 30 seconds.</p>
                             </div>
                             <Switch defaultChecked />
+                        </div>
+
+                        <div className="flex items-center justify-between">
+                            <div className="space-y-0.5">
+                                <Label className="text-base">AI Assistant</Label>
+                                <p className="text-sm text-muted-foreground">Show the AI chat button in the bottom corner. Applies at once, on this browser.</p>
+                            </div>
+                            <Switch checked={aiEnabled} onCheckedChange={setAiEnabled} />
                         </div>
 
                         <Button>Save Changes</Button>
@@ -310,8 +335,14 @@ function IntegrationsPanel() {
 
     const openConfigPanel = (type: IntegrationType) => {
         const existing = integrations.find(i => i.integration_type === type)
+        // a toggle that was never saved is shown on, so store that value instead of leaving it undefined
+        const toggleDefaults: Record<string, boolean> = {}
+        INTEGRATION_DEFS.find(d => d.type === type)?.fields
+            .filter(f => f.type === 'toggle')
+            .forEach(f => { toggleDefaults[f.key] = true })
         setFormData({
             enabled: existing?.enabled ?? false,
+            ...toggleDefaults,
             ...existing?.config ?? {},
         })
         setTestResult(null)

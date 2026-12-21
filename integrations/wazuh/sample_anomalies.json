@@ -1,0 +1,2 @@
+{"openuba":{"timestamp":"2026-07-16T03:50:00+00:00","entity":"jdoe","entity_type":"user","model":"isolation_forest","risk_score":91.5,"description":"unusual login hour","anomaly_id":"1"}}
+{"openuba":{"timestamp":"2026-07-16T03:51:00+00:00","entity":"svc-backup","entity_type":"user","model":"isolation_forest","risk_score":42.0,"description":"mild deviation","anomaly_id":"2"}}

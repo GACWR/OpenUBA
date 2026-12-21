@@ -66,17 +66,13 @@ class PostGraphileServer:
             "--cors",
             "--enhance-graphiql",
             "--watch",
-            "--subscriptions",  # enable subscriptions
-            "--simple-subscriptions"  # use simple subscriptions (no live queries)
+            "--subscriptions"  # enable subscriptions (same flags as k8s/postgraphile-deployment.yaml)
         ]
 
         try:
-            self.process = subprocess.Popen(
-                cmd,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                text=True
-            )
+            # inherit stdout/stderr so postgraphile errors show up in the container log
+            # (an undrained PIPE hid startup failures and can block the process)
+            self.process = subprocess.Popen(cmd, text=True)
             logger.info(f"postgraphile started on {self.host}:{self.port}")
         except Exception as e:
             logger.error(f"failed to start postgraphile: {e}")

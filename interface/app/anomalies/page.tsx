@@ -50,7 +50,11 @@ interface Anomaly {
 export default function AnomaliesPage() {
   const { addToast } = useToast()
   const { data, loading, error, refetch } = useQuery(GET_ANOMALIES, { pollInterval: 5000 })
-  const anomalies: Anomaly[] = data?.allAnomalies?.nodes || []
+  // postgraphile returns numeric columns as strings ("100.00"); normalize so math and comparisons work
+  const anomalies: Anomaly[] = useMemo(
+    () => (data?.allAnomalies?.nodes || []).map((a: Anomaly) => ({ ...a, riskScore: Number(a.riskScore) || 0 })),
+    [data]
+  )
 
   /* mutations */
   const [acknowledgeAnomaly] = useMutation(ACKNOWLEDGE_ANOMALY)
