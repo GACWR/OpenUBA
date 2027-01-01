@@ -177,6 +177,7 @@ make test-all
 For development without Kubernetes:
 
 ```bash
+export JWT_SECRET_KEY=$(openssl rand -hex 32)
 docker-compose up
 ```
 

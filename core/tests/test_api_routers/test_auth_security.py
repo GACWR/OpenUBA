@@ -162,6 +162,16 @@ def test_load_secret_key_rejects_insecure_literal(monkeypatch):
         _load_secret_key()
 
 
+@pytest.mark.parametrize("placeholder", [
+    "dev-only-insecure-change-me-0123456789abcdef",                 # docker-compose.yml fallback
+    "REPLACE_ME_WITH_openssl_rand_hex_32_value_0123456789abcdef",  # k8s/secrets.yaml
+])
+def test_load_secret_key_rejects_shipped_placeholders(monkeypatch, placeholder):
+    monkeypatch.setenv("JWT_SECRET_KEY", placeholder)
+    with pytest.raises(ConfigError):
+        _load_secret_key()
+
+
 def test_load_secret_key_rejects_short_key(monkeypatch):
     monkeypatch.setenv("JWT_SECRET_KEY", "too-short")
     with pytest.raises(ConfigError):

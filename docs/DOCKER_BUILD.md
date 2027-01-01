@@ -172,6 +172,7 @@ For non-Kubernetes local development, `docker-compose.yml` provides:
 Start core services:
 
 ```bash
+export JWT_SECRET_KEY=$(openssl rand -hex 32)
 docker-compose up
 ```
 
