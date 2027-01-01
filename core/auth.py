@@ -133,16 +133,20 @@ async def get_current_user(
             logger.warning("token missing user_id — rejecting (possible forgery)")
             raise credentials_exception
 
+        role = payload.get("role", "analyst")
         from core.db import get_db_context
         try:
             with get_db_context() as db:
                 row = db.execute(
-                    text("SELECT id FROM users WHERE id = CAST(:uid AS uuid)"),
+                    text("SELECT id, role FROM users WHERE id = CAST(:uid AS uuid)"),
                     {"uid": user_id},
                 ).fetchone()
                 if row is None:
                     logger.warning(f"stale token: user {user_id} not found in database")
                     raise credentials_exception
+                # the role comes from the users table, never from the token, so a
+                # token re-signed with role "admin" can't grant admin (issue #149)
+                role = row[1] or "analyst"
         except HTTPException:
             raise
         except Exception as e:
@@ -158,7 +162,7 @@ async def get_current_user(
         return {
             "username": username,
             "user_id": user_id,
-            "role": payload.get("role", "analyst"),
+            "role": role,
             "payload": payload,
         }
     except HTTPException:
