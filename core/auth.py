@@ -22,6 +22,13 @@ security = HTTPBearer(auto_error=False)
 # jwt settings
 # the old insecure fallback literal — rejected explicitly so a stale env can't re-enable it
 _INSECURE_SECRET = "your-secret-key-change-in-production"
+# placeholders that have shipped in docker-compose.yml and k8s/secrets.yaml. they're
+# public, so a deployment still using one must not start (issue #149, #153)
+_PLACEHOLDER_SECRETS = {
+    _INSECURE_SECRET,
+    "dev-only-insecure-change-me-0123456789abcdef",
+    "REPLACE_ME_WITH_openssl_rand_hex_32_value_0123456789abcdef",
+}
 # HS256 keys shorter than this are brute-forceable; refuse to start with a weak key
 _MIN_SECRET_LEN = 32
 
@@ -45,7 +52,7 @@ def _load_secret_key() -> str:
             "JWT_SECRET_KEY is not set. refusing to start with an insecure default. "
             "set JWT_SECRET_KEY to a strong random value (e.g. `openssl rand -hex 32`)."
         )
-    if value == _INSECURE_SECRET:
+    if value in _PLACEHOLDER_SECRETS:
         raise ConfigError(
             "JWT_SECRET_KEY is set to the known insecure placeholder. "
             "set JWT_SECRET_KEY to a strong random value."

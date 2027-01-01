@@ -144,6 +144,7 @@ deploy-k8s:
 	kubectl apply -f k8s/namespace.yaml
 	$(MAKE) deploy-operator
 	kubectl apply -f k8s/secrets.yaml
+	kubectl -n openuba get secret backend-jwt >/dev/null 2>&1 || kubectl -n openuba create secret generic backend-jwt --from-literal=jwt-secret-key=$$(openssl rand -hex 32)
 	kubectl apply -f k8s/dev-pv.yaml
 	kubectl apply -f k8s/postgres.yaml
 	kubectl wait --for=condition=ready pod -l app=postgres -n openuba --timeout=300s || true
