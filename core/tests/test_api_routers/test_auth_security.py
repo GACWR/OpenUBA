@@ -172,3 +172,55 @@ def test_load_secret_key_accepts_strong_key(monkeypatch):
     strong = "a" * 32
     monkeypatch.setenv("JWT_SECRET_KEY", strong)
     assert _load_secret_key() == strong
+
+
+# --- (g) the role comes from the users table, not the token ---
+
+def _real_auth_against(db_session, monkeypatch):
+    '''wire get_current_user's own get_db_context to the test session'''
+    from contextlib import contextmanager
+    from sqlalchemy import text
+    import core.db as core_db
+
+    @contextmanager
+    def _test_db_ctx():
+        yield db_session
+
+    monkeypatch.setattr(core_db, "get_db_context", _test_db_ctx)
+    app.dependency_overrides.pop(get_current_user, None)  # exercise the real one
+
+    def add_user(role: str) -> str:
+        uid = str(uuid.uuid4())
+        db_session.execute(
+            text("INSERT INTO users (id, username, password_hash, role) "
+                 "VALUES (CAST(:id AS uuid), :u, 'x', :r)"),
+            {"id": uid, "u": f"u-{uid[:8]}", "r": role},
+        )
+        return uid
+    return add_user
+
+
+def test_token_role_admin_is_ignored_for_an_analyst(test_client, db_session, monkeypatch):
+    '''an analyst who re-signs their own token with role:admin stays an analyst'''
+    add_user = _real_auth_against(db_session, monkeypatch)
+    uid = add_user("analyst")
+    token = create_access_token({"sub": "analyst", "user_id": uid, "role": "admin"})
+    resp = test_client.post(
+        "/api/v1/auth/register",
+        json=_register_payload(),
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert resp.status_code == 403, resp.text
+
+
+def test_admin_role_is_read_from_the_users_table(test_client, db_session, monkeypatch):
+    '''a real admin keeps admin rights, whatever role the token carries'''
+    add_user = _real_auth_against(db_session, monkeypatch)
+    uid = add_user("admin")
+    token = create_access_token({"sub": "admin", "user_id": uid, "role": "analyst"})
+    resp = test_client.post(
+        "/api/v1/auth/register",
+        json=_register_payload(),
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert resp.status_code == 201, resp.text
